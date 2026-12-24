@@ -10,6 +10,10 @@ import {
   halfIndex,
   fullIndex,
   inks,
+  inkColor,
+  palettes,
+  customPalette,
+  paletteKey,
   normalizeHex,
 } from '../src/core/paper.js'
 import { apply, emptySheet, Replay, regions } from '../src/core/sheet.js'
@@ -61,6 +65,113 @@ test('a custom code matching a preset renders identically in every palette metho
   const custom = run(drop(410, 380, inks[4][1]), fold())
   for (const index of [0, 1, 2, 5, 7, 8])
     bytesEqual(compose(custom, index).ink, compose(preset, index).ink)
+})
+
+test('every palette well paints its displayed color, including the four gray inks', () => {
+  for (const [index, palette] of palettes.entries()) {
+    const picked = palette.wells.map(([name, hex], i) => {
+      assert.ok(name && normalizeHex(hex) === hex)
+      assert.equal(inkColor(i, index), hex)
+      return { ...drop(110 + i * 135, 360, i), palette: index }
+    })
+    const literal = picked.map(({ x, y, ink }) => drop(x, y, palette.colors[ink]))
+    bytesEqual(compose(run(...picked), index).ink, compose(run(...literal), 0).ink)
+  }
+})
+
+test('custom palettes normalize names and hex codes and reject incomplete definitions', () => {
+  const values = [' #Fa0 ', '0DfEA3']
+  const p = customPalette({ name: '  Studio  ', method: 'ink', colors: values })
+  values[0] = '#000000'
+  assert.deepEqual(p, { name: 'Studio', method: 'ink', colors: ['#ffaa00', '#0dfea3'] })
+  assert.equal(inkColor(1, p), '#0dfea3')
+  assert.equal(paletteKey(p), paletteKey(JSON.parse(JSON.stringify(p))))
+  for (const invalid of [
+    { name: '   ' },
+    { name: 'x'.repeat(33) },
+    { method: 'other' },
+    { colors: ['#abc'] },
+    { colors: Array(9).fill('#000') },
+    { colors: ['#fff', 'oops'] },
+    { colors: null },
+  ]) {
+    const palette = { ...p, ...invalid }
+    assert.equal(customPalette(palette), null)
+    assert.throws(() => readStudy(JSON.stringify({ ...sample(), palette })))
+    assert.throws(() => readStudy(JSON.stringify({ ...sample(), actions: [{ ...drop(), palette }] })))
+  }
+  assert.throws(() =>
+    readStudy(JSON.stringify({ ...sample(), actions: [{ ...drop(), palette: p, ink: 2 }] })),
+  )
+})
+
+test('custom palettes recolor older ink and preserve new colors across a fold and reload', () => {
+  for (const method of ['ink', 'shape', 'density']) {
+    const palette = { name: 'Tide', method, colors: ['#115577', '#ffee44'] }
+    const marks = [{ ...drop(333, 222, 0), palette }, { ...drop(412, 533, 1, 1), palette }, fold(2)]
+    const doc = { ...fresh(), palette, time: 10, actions: marks }
+    const reopened = readStudy(JSON.stringify(doc))
+    const sheet = new Replay().restore(reopened)
+    const literal = run(drop(333, 222, '#115577'), drop(412, 533, '#ffee44', 1), fold(2))
+    const expected = compose(literal, 0)
+    bytesEqual(compose(sheet, reopened.palette).ink, expected.ink)
+    const edited = { ...palette, colors: ['#ff0000', '#ff0022'] }
+    const changed = compose(sheet, edited)
+    assert.ok(changed.ink.some((v, i) => v !== expected.ink[i]))
+    bytesEqual(changed.end, expected.end)
+    bytesEqual(compose(sheet, 0).ink, expected.ink)
+    const older = run(drop(244, 222, 7), drop(510, 511, '#1020fe', 1))
+    const recolored = compose(older, edited)
+    for (const i of [222 * W + 244, 511 * W + 510]) {
+      assert.ok(recolored.ink[i * 4] > 100)
+      assert.equal(recolored.ink[i * 4 + 1], 0)
+    }
+  }
+})
+
+test('saving an unchanged copy of a preset keeps the appearance of hand-picked wells', () => {
+  const marks = run({ ...drop(240, 120, 0), palette: 2 }, { ...drop(530, 620, 1), palette: 2 })
+  const copy = customPalette({ ...palettes[2], name: 'Copy' })
+  bytesEqual(compose(marks, 2).ink, compose(marks, copy).ink)
+})
+
+test('palette inks retain their source across refolds, palette switches, save and Undo', () => {
+  const palette = 5
+  const marks = [
+    { ...drop(466, 308, 4), palette },
+    { ...drop(535, 490, '#f08534', 0.25), path: [[508, 380, 0.5]], palette },
+  ]
+  const actions = [...marks, fold(1), fold(20)]
+  const doc = { ...fresh(), actions, palette: 2, time: 24 }
+  const reopened = new History(readStudy(JSON.stringify(doc)), () => 30)
+  assert.deepEqual(reopened.snapshot(), doc)
+  const replay = new Replay()
+  const literal = [{ ...marks[0], ink: palettes[palette].colors[4], palette: 0 }, marks[1]]
+  for (const folds of [[fold(1), fold(20)], [fold(1)]]) {
+    const sheet = replay.restore(reopened.snapshot())
+    const expected = compose(run(...literal, ...folds), 0)
+    bytesEqual(compose(sheet, palette).ink, expected.ink)
+    bytesEqual(compose(sheet, 0).ink, expected.ink)
+    const recolored = compose(sheet, doc.palette)
+    bytesEqual(recolored.end, expected.end)
+    assert.ok(recolored.ink.some((v, i) => v !== expected.ink[i]))
+    reopened.undo()
+  }
+})
+
+test('new well colors blend with earlier recolored ink without changing untouched areas', () => {
+  const old = drop(400, 345, 3)
+  for (const palette of [1, 2, 5]) {
+    const picked = { ...drop(428, 345, 0), palette }
+    const earlier = compose(run(old), palette).ink
+    const current = compose(run(picked), palette).ink
+    const both = compose(run(old, picked), palette).ink
+    const pixel = (plate, x) => plate.slice((345 * W + x) * 4, (345 * W + x) * 4 + 4)
+    bytesEqual(pixel(both, 378), pixel(earlier, 378))
+    bytesEqual(pixel(both, 450), pixel(current, 450))
+    assert.notDeepEqual(pixel(both, 414), pixel(earlier, 414))
+    assert.notDeepEqual(pixel(both, 414), pixel(current, 414))
+  }
 })
 
 test('tap and swipe share a finite dose, with distinct landing times', () => {
@@ -263,6 +374,9 @@ test('reject corrupted or incompatible projects before replacing a sheet', () =>
     { palette: 42 },
     { actions: [{ kind: 'oops' }] },
     { actions: [{ ...drop(), x: 2001 }] },
+    { actions: [{ ...drop(), palette: -1 }] },
+    { actions: [{ ...drop(), palette: palettes.length }] },
+    { actions: [{ ...drop(), palette: 1, ink: 4 }] },
     ...[8, -1, null, {}, 'orange', '#ff0000ff', '#abC12g'].map((ink) => ({
       actions: [{ ...drop(), ink }],
     })),

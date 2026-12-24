@@ -111,10 +111,11 @@ export function compact(ink, values, count, folded = true) {
   return { ink, indices, amount, life, until, deadline, folded, len }
 }
 
-function drain(ink, buffer) {
+function drain(source, buffer) {
   let count = 0
   for (let i = 0; i < N; i++) if (buffer.mass[i] > 0.0005) count++
-  const layer = compact(ink, buffer, count)
+  const layer = compact(source.ink, buffer, count)
+  layer.palette = source.palette
   buffer.mass.fill(0)
   buffer.end.fill(0)
   buffer.span.fill(0)
@@ -271,7 +272,7 @@ function bloom(group, a, c, mask, ages, tmp) {
     c.contact[i] = Math.min(1, c.contact[i] + strength)
   }
   mask.fill(0)
-  return drain(group.ink, tmp)
+  return drain(group.layer, tmp)
 }
 
 function spread(layer, a, c, tmp, newlyPressed) {
@@ -311,7 +312,7 @@ function spread(layer, a, c, tmp, newlyPressed) {
       deposit(dy * L + dx, share / 3, w, span * (1 - 0.105 * k))
     }
   }
-  return drain(layer.ink, tmp)
+  return drain(layer, tmp)
 }
 
 export function press(groups, layers, a) {

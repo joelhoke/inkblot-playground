@@ -29,31 +29,89 @@ export const inks = [
   ['Mulberry', '#81366b'],
   ['Burnt sienna', '#994328'],
 ]
+// The toolbar, palette previews and renderer share one ordered set of wells.
+function palette(name, method, wells) {
+  return { name, method, wells, colors: wells.map(([, hex]) => hex) }
+}
 export const palettes = [
-  { name: 'Original inks', method: 'original', colors: inks.map((i) => i[1]) },
-  { name: 'Black & white', method: 'mono', colors: ['#d7d6d5', '#908e8d', '#555455', '#18181a'] },
-  { name: 'Tidal pool', method: 'density', colors: ['#eca32a', '#1dada1', '#0d6173', '#15264c'] },
-  { name: 'Embers', method: 'density', colors: ['#f4ab1d', '#e64c22', '#b61846', '#371635'] },
-  { name: 'Wild iris', method: 'density', colors: ['#e79284', '#b96aab', '#5b438a', '#20173c'] },
-  {
-    name: 'Botanical',
-    method: 'shape',
-    colors: ['#4e7636', '#e49c37', '#c5493b', '#135950', '#802854'],
-  },
-  { name: 'Confetti', method: 'shape', colors: ['#ec5275', '#3a54b8', '#178ca0', '#ef792b', '#bf2b52'] },
-  {
-    name: 'Night garden',
-    method: 'ink',
-    colors: ['#221d48', '#5063ab', '#b84788', '#447c91', '#62358a', '#d5275c', '#b3864f', '#2c3a53'],
-  },
-  {
-    name: 'Earth pigments',
-    method: 'ink',
-    colors: ['#382929', '#b94727', '#ce8026', '#747637', '#31534c', '#863637', '#865641', '#ad6531'],
-  },
+  palette('Original inks', 'original', inks),
+  palette('Black & white', 'mono', [
+    ['Mist', '#d7d7d7'],
+    ['Pewter', '#909090'],
+    ['Graphite', '#555555'],
+    ['Jet black', '#181818'],
+  ]),
+  palette('Tidal pool', 'density', [
+    ['Amber', '#eca32a'],
+    ['Turquoise', '#1dada1'],
+    ['Deep teal', '#0d6173'],
+    ['Navy', '#15264c'],
+  ]),
+  palette('Embers', 'density', [
+    ['Gold', '#f4ab1d'],
+    ['Vermilion', '#e64c22'],
+    ['Crimson', '#b61846'],
+    ['Aubergine', '#371635'],
+  ]),
+  palette('Wild iris', 'density', [
+    ['Coral', '#e79284'],
+    ['Orchid', '#b96aab'],
+    ['Violet', '#5b438a'],
+    ['Midnight', '#20173c'],
+  ]),
+  palette('Botanical', 'shape', [
+    ['Fern', '#4e7636'],
+    ['Saffron', '#e49c37'],
+    ['Poppy', '#c5493b'],
+    ['Pine', '#135950'],
+    ['Berry', '#802854'],
+  ]),
+  palette('Confetti', 'shape', [
+    ['Rose', '#ec5275'],
+    ['Cobalt', '#3a54b8'],
+    ['Lagoon', '#178ca0'],
+    ['Tangerine', '#ef792b'],
+    ['Raspberry', '#bf2b52'],
+  ]),
+  palette('Night garden', 'ink', [
+    ['Indigo', '#221d48'],
+    ['Cornflower', '#5063ab'],
+    ['Fuchsia', '#b84788'],
+    ['Blue spruce', '#447c91'],
+    ['Iris', '#62358a'],
+    ['Cerise', '#d5275c'],
+    ['Bronze', '#b3864f'],
+    ['Slate blue', '#2c3a53'],
+  ]),
+  palette('Earth pigments', 'ink', [
+    ['Umber', '#382929'],
+    ['Red ochre', '#b94727'],
+    ['Yellow ochre', '#ce8026'],
+    ['Olive', '#747637'],
+    ['Malachite', '#31534c'],
+    ['Clay', '#863637'],
+    ['Sepia', '#865641'],
+    ['Terracotta', '#ad6531'],
+  ]),
 ]
 export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
-export const inkColor = (ink) => (typeof ink === 'string' ? ink : inks[ink][1])
+// Built-ins have stable numeric references. Custom sets travel with the print
+// as values so a later edit to the browser's library cannot change old ink.
+export const paletteInfo = (ref = 0) => (typeof ref === 'number' ? palettes[ref] : ref)
+export const paletteKey = (ref) =>
+  typeof ref === 'number' ? ref : JSON.stringify([ref.name, ref.method, ref.colors])
+export function sameColors(a, b) {
+  if (a === b) return true
+  const left = paletteInfo(a)
+  const right = paletteInfo(b)
+  return (
+    left.method === right.method &&
+    left.colors.length === right.colors.length &&
+    left.colors.every((hex, i) => hex === right.colors[i])
+  )
+}
+export const inkColor = (ink, source = 0) =>
+  typeof ink === 'string' ? ink : paletteInfo(source).colors[ink]
 
 export function normalizeHex(value) {
   if (typeof value !== 'string') return null
@@ -61,6 +119,15 @@ export function normalizeHex(value) {
   if (!match) return null
   const code = match[1].toLowerCase()
   return '#' + (code.length === 3 ? code.replace(/./g, '$&$&') : code)
+}
+
+export function customPalette(value) {
+  const name = typeof value?.name === 'string' ? value.name.trim() : ''
+  const method = value?.method
+  if (!name || name.length > 32 || !['ink', 'density', 'shape'].includes(method)) return null
+  if (!Array.isArray(value.colors) || value.colors.length < 2 || value.colors.length > 8) return null
+  const colors = value.colors.map(normalizeHex)
+  return colors.every(Boolean) ? { name, method, colors } : null
 }
 
 // Re-sample the gesture by distance so fast swipes and sparse pointer events

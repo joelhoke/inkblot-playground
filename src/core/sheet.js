@@ -61,8 +61,9 @@ function pool(action, marks, existing) {
     deadline = Math.max(deadline, v.end)
     j++
   }
-  const layer = { folded: false, ink: action.ink, len, indices, amount, life, until, deadline, glint }
-  return { marks, layer, ink: action.ink, seed: action.seed, lookup: pixels }
+  const { ink, palette = 0 } = action
+  const layer = { folded: false, ink, palette, len, indices, amount, life, until, deadline, glint }
+  return { marks, layer, seed: action.seed, lookup: pixels }
 }
 
 function residue(layer, t) {

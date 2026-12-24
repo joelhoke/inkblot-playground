@@ -2,14 +2,15 @@ import {
   W,
   H,
   HALF,
-  inks,
-  palettes,
+  paletteInfo,
+  paletteKey,
   deposits,
   clamp,
   inkColor,
   normalizeHex,
   rgb,
 } from './core/paper.js'
+import { createPaletteMenu } from './palettes.js'
 import { fresh, History, readStudy, sample, uniqueSeed } from './core/study.js'
 
 const el = (id) => document.getElementById(id)
@@ -177,27 +178,35 @@ window.addEventListener('pagehide', (e) => {
   opening?.terminate()
 })
 
+const lastWell = new Map()
 function setInk(i) {
   ink = i
-  document.documentElement.style.setProperty('--accent', inkColor(ink))
+  const palette = history.study.palette
+  if (typeof ink === 'number') lastWell.set(paletteKey(palette), ink)
+  document.documentElement.style.setProperty('--accent', inkColor(ink, palette))
   for (const btn of el('wells').children)
     btn.setAttribute('aria-pressed', String(btn.dataset.ink === String(ink)))
 }
-for (const [i, [name, hue]] of inks.entries()) {
-  const b = document.createElement('button')
-  b.className = 'well'
-  b.dataset.ink = i
-  b.style.setProperty('--hue', hue)
-  b.title = name + ' · select or drag onto paper'
-  b.setAttribute('aria-label', name + ' ink')
-  b.append(document.createElement('i'))
-  b.addEventListener('pointerdown', (e) => beginInk(e, i))
-  b.addEventListener('click', (e) => {
-    if (!e.detail && !presenting) setInk(i)
+function showWells(ref) {
+  const p = paletteInfo(ref)
+  const buttons = p.colors.map((hue, i) => {
+    const name = p.wells?.[i][0] ?? 'Color ' + (i + 1)
+    const b = document.createElement('button')
+    b.className = 'well'
+    b.dataset.ink = i
+    b.style.setProperty('--hue', hue)
+    b.title = name + ' · ' + hue + ' · select or drag onto paper'
+    b.setAttribute('aria-label', p.wells ? name + ' ink' : name + ' ink ' + hue)
+    b.append(document.createElement('i'))
+    b.addEventListener('pointerdown', (e) => beginInk(e, i))
+    b.addEventListener('click', (e) => {
+      if (!e.detail && !presenting && !reading) setInk(i)
+    })
+    return b
   })
-  el('wells').insertBefore(b, customBtn)
+  el('wells').replaceChildren(...buttons, customBtn)
+  setInk(lastWell.get(paletteKey(ref)) ?? (p.method === 'mono' ? p.colors.length - 1 : 0))
 }
-setInk(0)
 
 function previewHex() {
   const hex = normalizeHex(hexInput.value)
@@ -243,10 +252,9 @@ function toggleCustom(show) {
   if (!show) return
   toggleFiles(false)
   togglePalette(false)
-  hexInput.value = customBtn.dataset.ink ?? inkColor(ink)
+  hexInput.value = customBtn.dataset.ink ?? inkColor(ink, history.study.palette)
   previewHex()
   showRecentInks()
-  el('paletteHint').hidden = history.study.palette === 0
   hexInput.focus()
   hexInput.select()
 }
@@ -272,19 +280,19 @@ document.addEventListener('focusin', (e) => {
     toggleCustom(false)
 })
 
-function setPalette(index) {
-  history.study.palette = index
-  for (const b of el('swatches').children)
-    b.setAttribute('aria-pressed', String(+b.dataset.index === index))
-  el('palettes').title = 'Palette · ' + palettes[index].name
-  el('palettes').setAttribute('aria-label', 'Palettes, ' + palettes[index].name)
-  el('palettes').classList.toggle('colored', index > 0)
-  el('palettes').style.setProperty('--swatch', palettes[index].colors[1])
+function setPalette(ref) {
+  history.study.palette = ref
+  showWells(ref)
+  const p = paletteInfo(ref)
+  el('palettes').title = 'Palette · ' + p.name
+  el('palettes').setAttribute('aria-label', 'Palettes, ' + p.name)
+  el('palettes').classList.toggle('colored', ref !== 0)
+  el('palettes').style.setProperty('--swatch', p.colors[1])
 }
 function togglePalette(show) {
   el('choices').hidden = !show
   el('palettes').setAttribute('aria-expanded', String(show))
-  if (show) el('swatches').querySelector('[aria-pressed="true"]').focus({ preventScroll: true })
+  if (show) paletteMenu.show()
 }
 function toggleFiles(show) {
   el('fileActions').classList.toggle('popup', show)
@@ -295,38 +303,20 @@ function closeMenus() {
   togglePalette(false)
   toggleFiles(false)
 }
-const methods = {
-  original: 'As applied',
-  mono: 'Monochrome',
-  density: 'By pigment density',
-  ink: 'By original ink',
-  shape: 'By shape',
-}
-for (const [i, p] of palettes.entries()) {
-  const b = document.createElement('button')
-  b.dataset.index = i
-  b.innerHTML =
-    '<span class="chips"></span><span>' +
-    p.name +
-    '<small>' +
-    methods[p.method] +
-    '</small></span><svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><use href="#check"/></svg>'
-  for (const h of p.colors) {
-    const swatch = document.createElement('i')
-    swatch.style.background = h
-    b.firstChild.append(swatch)
-  }
-  b.onclick = () => {
-    if (history.study.palette !== i) {
-      setPalette(i)
+const paletteMenu = createPaletteMenu({
+  current: () => history.study.palette,
+  close: closeMenus,
+  notify: say,
+  choose(ref) {
+    if (paletteKey(history.study.palette) !== paletteKey(ref)) {
+      setPalette(ref)
       if (!preview) dirty = true
       draw()
     }
     togglePalette(false)
     el('palettes').focus({ preventScroll: true })
-  }
-  el('swatches').append(b)
-}
+  },
+})
 setPalette(0)
 el('palettes').onclick = () => togglePalette(el('choices').hidden)
 el('closePalette').onclick = () => togglePalette(false)
@@ -372,7 +362,7 @@ function paintDraft() {
   const g = gesture
   const items = g?.type === 'drop' ? [...queued, g] : queued
   for (const q of items) {
-    const color = history.study.palette === 1 ? '#201e23' : inkColor(q.action.ink)
+    const color = inkColor(q.action.ink, q.action.palette)
     const animation = reduce.matches ? 1 : clamp((performance.now() - q.started) / 145)
     const d = animation === 1 ? 1 : 1 - (1 - animation) ** 3
     const marks = deposits(q.action)
@@ -413,7 +403,8 @@ function acceptInput(e) {
   return !gesture && !presenting && !reading && e.isPrimary && e.button === 0
 }
 function makeDrop(x, y, ink) {
-  return { kind: 'drop', ink, x, y, path: [], seed: uniqueSeed(), t: history.now() }
+  const palette = history.study.palette
+  return { kind: 'drop', ink, palette, x, y, path: [], seed: uniqueSeed(), t: history.now() }
 }
 function beginInk(e, well) {
   if (!acceptInput(e)) return
@@ -622,7 +613,10 @@ document.addEventListener('pointerup', (e) => {
     if (inside) commitDrop({ action: makeDrop(x, y, g.action.ink), started: performance.now() })
     else if (!g.moved) {
       if (typeof g.action.ink === 'string') toggleCustom(customPanel.hidden)
-      else say(inks[g.action.ink][0] + ' ink', 1100)
+      else {
+        const p = paletteInfo(g.action.palette)
+        say((p.wells?.[g.action.ink][0] ?? p.colors[g.action.ink]) + ' ink', 1100)
+      }
     }
     update()
   } else if (g.type === 'fold') {
@@ -746,6 +740,7 @@ function load(doc) {
   restoring = null
   if (!doc) {
     history.load(fresh())
+    paletteMenu.openProject(history.study)
     preview = dirty = false
     setPalette(0)
     draw()
@@ -778,6 +773,7 @@ function load(doc) {
     reading = dirty = preview = false
     el('stopOpen').hidden = true
     history.load(doc)
+    paletteMenu.openProject(doc)
     setPalette(doc.palette)
     onFrame(event)
     say('Project opened')

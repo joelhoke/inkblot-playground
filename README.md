@@ -23,7 +23,9 @@ Open [the local studio](http://127.0.0.1:5173/). Reload after editing source fil
 - Tap **Fold**, or hold it longer for more pressure. Slide from the button onto the closed paper and rub to spread ink locally. Release to reveal. Press Escape to cancel a gesture.
 - Wet patches reflect light. The timer follows the last wet spot. Fine flecks may dry in under a minute. Pressed washes take around two minutes and thick pools take around six. **Dry Now** sets all marks in place. Fresh ink can still print over them.
 - **Undo** restores the previous marks and their remaining moisture. Repeating a tap fold within one second of undoing it recovers the same impression. A later press uses the current moisture.
-- **Palettes** changes the appearance of the entire sheet. Night garden and Earth pigments match a custom color to the closest built-in well. Choose **Original inks** to see the source colors again.
+- **Palettes** changes the available ink wells and recolors the print. The toolbar remembers your last well in each palette. New drops use the well or custom hex you choose, even after folding. Choose **Original inks** to see all your marks in their original colors.
+- Choose **Palettes → Custom palette** to start from the current colors. Name the set and pick 2–8 colors, or paste a list such as `#212b50, #f18b72, #ede297` into a color field. Choose how to recolor existing marks, then click **Save & use**.
+- Custom palettes are stored in this browser. Use the pencil next to a palette to edit or delete it. Each saved print includes its current palette and the colors used for its drops. Open it elsewhere and use the pencil to save a copy of an imported palette.
 - **Save** downloads a portable `.inkblot` project. **Open** or drop the project onto the studio to resume. The project clock pauses at save and resumes after loading. **Export PNG** captures the paper and ink at 3600 × 2400, including wet highlights.
 - Use Tab to focus the sheet. Arrow keys aim, Shift moves farther and Space or Enter drops ink. F folds. Command or Control with Z, S or O undoes, saves or opens a project.
 
@@ -38,6 +40,7 @@ The version 1 project stores the entire sequence of actions as JSON, along with 
 - `src/core/sheet.js` and `press.js` track local pigment, spread and transfer.
 - `src/core/render.js` renders the print, palette and moisture highlights.
 - `src/worker.js` runs the renderer. `src/app.js` manages the controls and paper motion.
+- `src/palettes.js` manages the palette menu, editor and local library.
 - `scripts/build.mjs` packages these modules with esbuild. There are no runtime packages.
 
 Save projects explicitly before closing. The studio does not upload projects or keep a cloud copy. Extremely long studies use more memory and take longer to reopen. The file picker accepts projects up to 32 MiB. Exported PNGs are flat images and can be viewed independently of Inkblot.

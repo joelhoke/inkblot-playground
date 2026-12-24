@@ -595,7 +595,8 @@ h2 {
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px #8885;
 }
-#hexInput {
+#hexInput,
+.palette-field input[type='text'] {
   font:
     16px/1.3 ui-monospace,
     Menlo,
@@ -612,7 +613,9 @@ h2 {
   user-select: text;
   -webkit-touch-callout: default;
 }
-#useInk {
+#useInk,
+#savePalette,
+#removePalette {
   background: var(--key);
   color: var(--inverse);
   font-weight: 600;
@@ -638,13 +641,45 @@ h2 {
   content: '';
   background: var(--hue);
 }
-#swatches button {
+#choices {
+  display: flex;
+  flex-direction: column;
+}
+#newPalette {
+  margin-left: auto;
+  gap: 4px;
+  padding: 0 8px;
+  min-height: 34px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+}
+#swatches {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.palette-row {
+  display: flex;
+  align-items: center;
+}
+.palette-option {
   padding: 6px 10px;
-  gap: 13px;
-  width: 100%;
+  gap: 11px;
+  flex: 1;
+  min-width: 0;
   min-height: 46px;
   justify-content: flex-start;
   font-weight: 550;
+}
+.edit-palette {
+  padding: 0;
+  width: 38px;
+  color: var(--faint);
+}
+.palette-label,
+.palette-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #swatches button[aria-pressed='true'] {
   background: var(--hover);
@@ -670,10 +705,10 @@ h2 {
 .chips i {
   flex: 1;
 }
-#swatches .icon {
+.palette-option .icon {
   margin-left: auto;
 }
-#swatches button[aria-pressed='false'] .icon {
+.palette-option[aria-pressed='false'] .icon {
   visibility: hidden;
 }
 dialog {
@@ -713,6 +748,179 @@ dialog::backdrop {
   padding: 0 14px;
   font-size: 14px;
   min-height: 42px;
+}
+#paletteEditor {
+  width: min(442px, 95vw);
+  max-width: 95vw;
+  max-height: 94dvh;
+  padding: 20px 23px 22px;
+}
+#paletteStrip {
+  display: flex;
+  height: 52px;
+  border-radius: 10px;
+  background: var(--hover);
+  margin: 15px 0 18px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+}
+#paletteForm > label,
+#colorCount {
+  font-weight: 550;
+  font-size: 13px;
+}
+#paletteTitle,
+#paletteMethod,
+.palette-field {
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid var(--outline);
+  color: inherit;
+  height: 44px;
+}
+#paletteTitle,
+#paletteMethod {
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px;
+}
+#paletteTitle {
+  display: block;
+  width: 100%;
+  margin: 6px 0 7px;
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+#addColor {
+  margin-left: auto;
+  padding: 0 5px;
+  font-size: 13px;
+  gap: 3px;
+}
+#colorFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.palette-field,
+.palette-field label,
+.mapping {
+  display: flex;
+  align-items: center;
+}
+.palette-field:focus-within,
+#paletteTitle:focus-visible,
+#paletteMethod:focus-visible {
+  outline: 2px solid #4389c8;
+  outline-offset: 1px;
+}
+.palette-field label {
+  position: relative;
+  justify-content: center;
+  flex: 0 0 44px;
+  height: 100%;
+}
+.palette-field label::before {
+  content: '';
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #8885;
+  background: var(--hue);
+}
+.palette-field input[type='color'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.palette-field button {
+  min-height: 36px;
+  flex: 0 0 36px;
+  padding: 0;
+  color: var(--faint);
+}
+#paletteEditor .hint {
+  font-size: 12px;
+  margin: 9px 0 0;
+  color: var(--faint);
+}
+.mapping {
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 15px;
+}
+#paletteMethod {
+  min-width: 0;
+  max-width: 66%;
+}
+#paletteEditor #paletteError,
+#deletePalette {
+  color: light-dark(#a43125, #ffa298);
+}
+#deletePalette {
+  margin-right: auto;
+  padding: 0 6px;
+}
+#removeText {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  #paletteEditor {
+    padding: 13px;
+  }
+  #paletteEditor h2 {
+    font-size: 26px;
+  }
+  #colorFields {
+    gap: 6px;
+  }
+  .palette-field label {
+    flex-basis: 34px;
+  }
+  .palette-field label::before {
+    width: 23px;
+    height: 23px;
+  }
+  .palette-field button {
+    flex-basis: 28px;
+  }
+  #savePalette {
+    padding: 0 10px;
+  }
+  #swatches .chips {
+    width: 72px;
+  }
+  .palette-option {
+    gap: 7px;
+    padding: 6px;
+  }
+}
+@media (max-height: 650px) {
+  #paletteStrip {
+    height: 32px;
+    margin: 8px 0;
+  }
+  #paletteForm .buttons,
+  .mapping {
+    margin-top: 10px;
+  }
+}
+@media (max-height: 610px) {
+  #paletteTitle,
+  .palette-field,
+  #paletteMethod {
+    height: 40px;
+  }
+  #paletteTitle {
+    margin-bottom: 0;
+  }
+  #addColor {
+    min-height: 36px;
+  }
 }
 @media (pointer: coarse) {
   button {

@@ -1,4 +1,4 @@
-import { W, H, inks, palettes } from './paper.js'
+import { W, H, palettes, customPalette, paletteInfo } from './paper.js'
 
 export const format = 'inkblot'
 export const version = 1
@@ -20,6 +20,12 @@ const integer = (n, max) => Number.isInteger(n) && within(n, max)
 const requireValid = (ok) => {
   if (!ok) throw Error('This file contains incomplete or invalid ink data.')
 }
+function readPalette(value) {
+  if (integer(value, palettes.length - 1)) return value
+  const custom = customPalette(value)
+  requireValid(custom)
+  return custom
+}
 
 export function readStudy(text) {
   let v
@@ -38,9 +44,8 @@ export function readStudy(text) {
       typeof v.id === 'string' &&
       v.id.length <= 128,
   )
-  requireValid(
-    integer(v.palette, palettes.length - 1) && within(v.time, 1e10) && Array.isArray(v.actions),
-  )
+  const palette = readPalette(v.palette)
+  requireValid(within(v.time, 1e10) && Array.isArray(v.actions))
   if (v.actions.length > 50000) throw Error('This project is too large to open on this device.')
   let end = 0,
     points = 0
@@ -52,9 +57,12 @@ export function readStudy(text) {
       item.seed = a.seed
       const isDrop = a.kind === 'drop'
       if (isDrop) {
-        // Presets keep their original index. A custom drop owns its color, even after the well changes.
+        // Older files only had the original eight wells. A well index now belongs to
+        // the palette selected when the drop landed, independent of the current view.
+        if (a.palette !== undefined) item.palette = readPalette(a.palette)
         const validInk =
-          integer(a.ink, inks.length - 1) || (typeof a.ink === 'string' && /^#[a-f0-9]{6}$/i.test(a.ink))
+          integer(a.ink, paletteInfo(item.palette).colors.length - 1) ||
+          (typeof a.ink === 'string' && /^#[a-f0-9]{6}$/i.test(a.ink))
         requireValid(within(a.x, W) && within(a.y, H) && validInk)
         Object.assign(item, { x: a.x, y: a.y, ink: a.ink })
       } else {
@@ -78,7 +86,7 @@ export function readStudy(text) {
     requireValid(end <= v.time + 1e-6)
     return item
   })
-  return { format, version, id: v.id, size: [W, H], palette: v.palette, time: v.time, actions }
+  return { format, version, id: v.id, size: [W, H], palette, time: v.time, actions }
 }
 
 // The wall clock is a session detail. An exported file only contains paper time.

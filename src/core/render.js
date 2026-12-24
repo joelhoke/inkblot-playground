@@ -1,4 +1,19 @@
-import { W, H, HALF, AREA, clamp, mix, fullIndex, halfIndex, palettes, rgb, random } from './paper.js'
+import {
+  W,
+  H,
+  HALF,
+  AREA,
+  clamp,
+  mix,
+  fullIndex,
+  halfIndex,
+  palettes,
+  rgb,
+  random,
+  paletteInfo,
+  inkColor,
+  sameColors,
+} from './paper.js'
 import { layersOf, regions } from './sheet.js'
 
 const colors = palettes.map((p) => p.colors.map(rgb))
@@ -6,13 +21,13 @@ const inkNoise = new Float32Array(AREA)
 const fiber = random(15796)
 for (let i = 0; i < AREA; i++) inkNoise[i] = fiber() + fiber() - 1
 
-function pigmentColor(ink, palette) {
-  const lut = colors[palette]
-  if (typeof ink === 'number') return lut[ink % lut.length]
-  const source = rgb(ink)
-  if (palettes[palette].method !== 'ink') return source
+function pigmentColor({ ink, palette: sourcePalette = 0 }, remap, lut) {
+  const source = rgb(inkColor(ink, sourcePalette))
+  if (!remap) return source
+  if (typeof ink === 'number' && (sourcePalette === 0 || typeof sourcePalette === 'object'))
+    return lut[ink % lut.length]
 
-  // Palettes keyed to the eight wells use the closest original ink for a custom color.
+  // Match other palettes' pigments and custom colors to the closest original well.
   const [r, g, b] = source
   let nearest = 0,
     best = Infinity
@@ -23,15 +38,19 @@ function pigmentColor(ink, palette) {
       best = distance
     }
   }
-  return lut[nearest]
+  return lut[nearest % lut.length]
 }
 
 // Optical density and the color it absorbs are kept separate from moisture.
 // A palette change can shade the same pigments without moving their boundaries.
 export function compose(sheet, palette) {
-  const p = palettes[palette],
-    lut = colors[palette]
+  const p = paletteInfo(palette),
+    lut = typeof palette === 'number' ? colors[palette] : p.colors.map(rgb)
   const mass = new Float32Array(AREA)
+  // Only recolor ink from other palettes. At overlaps, mix that wash with the
+  // selected well in proportion to their pigment, including after another fold.
+  const byPixel = p.method === 'mono' || p.method === 'density' || p.method === 'shape'
+  let mappedMass = null
   const red = new Float32Array(AREA),
     green = new Float32Array(AREA),
     blue = new Float32Array(AREA)
@@ -40,11 +59,17 @@ export function compose(sheet, palette) {
     gloss = new Uint8Array(AREA)
   const wet = []
   for (const layer of layersOf(sheet)) {
-    const [r, g, b] = pigmentColor(layer.ink, palette)
+    const otherPalette = !sameColors(layer.palette, palette)
+    const mapped = byPixel && otherPalette
+    if (mapped) mappedMass ??= new Float32Array(AREA)
+    const [r, g, b] = pigmentColor(layer, p.method === 'ink' && otherPalette, lut)
     function add(i, k, m) {
-      red[i] += r * m
-      green[i] += g * m
-      blue[i] += b * m
+      if (mapped) mappedMass[i] += m
+      else {
+        red[i] += r * m
+        green[i] += g * m
+        blue[i] += b * m
+      }
       mass[i] += m
       if (layer.deadline > 0 && layer.until[k] > end[i]) {
         if (!end[i]) wet.push(i)
@@ -64,28 +89,34 @@ export function compose(sheet, palette) {
       } else add(index, k, m)
     }
   }
-  const region = p.method === 'shape' ? regions(mass) : null
+  const region = p.method === 'shape' && mappedMass ? regions(mappedMass) : null
   const ink = new Uint8ClampedArray(AREA * 4)
   for (let i = 0; i < AREA; i++) {
     const d = mass[i]
     if (!d) continue
-    let r, g, b
-    if (p.method === 'mono') {
-      r = g = b = 21
-    } else if (region) {
-      const shape = region[halfIndex(i % W, (i / W) | 0)]
-      ;[r, g, b] = lut[(Math.imul(shape, 73) >>> 0) % lut.length]
-    } else if (p.method === 'density') {
-      const f = clamp((d - 0.12) * 1.78, 0, lut.length - 1.001),
-        lo = lut[f | 0],
-        hi = lut[(f | 0) + 1]
-      r = mix(lo[0], hi[0], f % 1)
-      g = mix(lo[1], hi[1], f % 1)
-      b = mix(lo[2], hi[2], f % 1)
-    } else {
-      r = red[i] / d
-      g = green[i] / d
+    const mapped = mappedMass?.[i] ?? 0
+    let r = red[i] / d,
+      g = green[i] / d,
       b = blue[i] / d
+    if (mapped) {
+      let mr, mg, mb
+      if (p.method === 'mono') {
+        mr = mg = mb = 21
+      } else if (region) {
+        const shape = region[halfIndex(i % W, (i / W) | 0)]
+        ;[mr, mg, mb] = lut[(Math.imul(shape, 73) >>> 0) % lut.length]
+      } else {
+        const f = clamp((mapped - 0.12) * 1.78, 0, lut.length - 1.001),
+          lo = lut[f | 0],
+          hi = lut[(f | 0) + 1]
+        mr = mix(lo[0], hi[0], f % 1)
+        mg = mix(lo[1], hi[1], f % 1)
+        mb = mix(lo[2], hi[2], f % 1)
+      }
+      const share = mapped / d
+      r += mr * share
+      g += mg * share
+      b += mb * share
     }
     const stain = 1 - Math.exp(-1.56 * d)
     const dark = 1 / (1 + (0.23 - 0.17 * clamp((r - 100) / 115)) * Math.max(0, d - 0.78))

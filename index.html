@@ -92,10 +92,13 @@
         </div>
         <p id="hexHint">Enter 3 or 6 hex digits, with or without #.</p>
         <div id="recentInks" role="group" aria-label="Custom inks on this sheet" hidden></div>
-        <p id="paletteHint" hidden>Choose Original inks in Palettes to see this color.</p>
       </form>
       <section id="choices" class="popover" aria-labelledby="choiceTitle" hidden>
-        <div class="pop-title"><h2 id="choiceTitle">Palettes</h2><button class="dismiss" id="closePalette" aria-label="Close palettes"><svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><use href="#close"/></svg></button></div>
+        <div class="pop-title">
+          <h2 id="choiceTitle">Palettes</h2>
+          <button id="newPalette" aria-haspopup="dialog"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Custom palette</button>
+          <button class="dismiss" id="closePalette" aria-label="Close palettes"><svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><use href="#close"/></svg></button>
+        </div>
         <div id="swatches"></div>
       </section>
     </div>
@@ -103,12 +106,49 @@
   <input type="file" id="openFile" accept=".inkblot,.json,application/json,application/octet-stream" hidden>
   <div id="bead" hidden></div>
   <div id="toast" role="status" hidden></div>
+  <dialog id="paletteEditor" aria-labelledby="editorTitle">
+    <form id="paletteForm" autocomplete="off">
+      <div class="pop-title">
+        <h2 id="editorTitle">Custom palette</h2>
+        <button type="button" class="dismiss" id="closeEditor" aria-label="Close palette editor" autofocus><svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><use href="#close"/></svg></button>
+      </div>
+      <div id="paletteStrip" class="chips" aria-hidden="true"></div>
+      <label for="paletteTitle">Palette name</label>
+      <input id="paletteTitle" maxlength="32" type="text" required placeholder="My palette">
+      <div class="pop-title"><span id="colorCount">Colors</span>
+        <button type="button" id="addColor"><svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>Add color</button>
+      </div>
+      <div id="colorFields" role="group" aria-labelledby="colorCount"></div>
+      <p class="hint">Pick a color or paste 2–8 hex codes in a field.</p>
+      <label class="mapping">Recolor by
+        <select id="paletteMethod">
+          <option value="ink">Original ink</option>
+          <option value="density">Pigment density</option>
+          <option value="shape">Shape</option>
+        </select>
+      </label>
+      <p id="paletteError" class="hint" role="alert" hidden></p>
+      <div class="buttons">
+        <button type="button" id="deletePalette" hidden>Delete</button>
+        <button type="button" id="cancelEditor">Cancel</button>
+        <button type="submit" id="savePalette">Save &amp; use</button>
+      </div>
+    </form>
+    <div id="removePrompt" hidden>
+      <h2 id="removeTitle">Delete palette?</h2>
+      <p id="removeText"></p>
+      <div class="buttons">
+        <button type="button" id="keepPalette">Cancel</button>
+        <button type="button" id="removePalette">Delete palette</button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="helpPanel" aria-labelledby="helpTitle">
     <div class="pop-title"><h2 id="helpTitle">Making a print</h2><button class="dismiss" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><use href="#close"/></svg></button></div>
     <p><b>Drop ink.</b> Tap the sheet or drag a color from its well and let go. Each drop lands with its own splash. A drag that starts on the sheet pulls a trail until the ink runs out.</p>
     <p><b>Fold and reveal.</b> Tap Fold for an automatic press. Hold it for more pressure, then slide onto the folded sheet to rub a spot. Release to open.</p>
     <p><b>Layer your print.</b> A glint tells you where ink is still wet. Only wet ink transfers. Give the edges time to dry or use Dry Now to set everything before adding more ink.</p>
-    <p><b>Try another color.</b> Tap + to enter a hex code or reuse a custom ink from this sheet. A well changes the next drop. Palettes recolor the whole print. Choose Original inks to return to your colors.</p>
+    <p><b>Try another color.</b> Palettes change the wells and recolor the print. Choose Custom palette to mix your own set, or tap + beside the wells for one hex color. Original inks shows each color as you applied it.</p>
     <p><b>Keep it.</b> Save a project to preserve wetness and Undo history. Export PNG to keep a high resolution picture.</p>
     <p class="keys">On the sheet, use the arrow keys to aim and Space to drop. Press F to fold and ⌘/Ctrl Z to undo. Escape cancels a gesture.</p>
   </dialog>
