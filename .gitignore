@@ -1,0 +1,7 @@
+node_modules/
+dist/*
+!dist/index.html
+*.inkblot
+.env
+.env.*
+.DS_Store

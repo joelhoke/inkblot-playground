@@ -1,0 +1,13 @@
+{
+  "name": "inkblot-playground",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/build.mjs --serve",
+    "build": "node scripts/build.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": { "esbuild": "0.27.3" },
+  "engines": { "node": ">=20" }
+}
